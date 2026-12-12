@@ -178,7 +178,7 @@ fn legend(ui: &mut Ui, changes: &[ChangedSymbol], hidden: usize, pal: &Palette) 
     });
 }
 
-fn change_label(change: SymbolChange) -> &'static str {
+pub fn change_label(change: SymbolChange) -> &'static str {
     match change {
         SymbolChange::Added => "Added",
         SymbolChange::Removed => "Removed",
@@ -187,7 +187,7 @@ fn change_label(change: SymbolChange) -> &'static str {
     }
 }
 
-fn change_colour(change: SymbolChange, pal: &Palette) -> Color32 {
+pub fn change_colour(change: SymbolChange, pal: &Palette) -> Color32 {
     match change {
         SymbolChange::Added => pal.status(review_core::git::ChangeStatus::Added),
         SymbolChange::Removed => pal.status(review_core::git::ChangeStatus::Deleted),

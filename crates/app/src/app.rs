@@ -477,6 +477,7 @@ impl ReviewApp {
         self.ensure_laravel();
         self.ensure_line_counts();
         self.ensure_impact();
+        self.ensure_request_data();
         if self.toast.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(6)) {
             self.toast = None;
         }
@@ -574,6 +575,9 @@ impl ReviewApp {
             }
             JobResult::Impact { key, result } => {
                 self.map.impact.insert(key, result.map_err(Some));
+            }
+            JobResult::Requests { key, result } => {
+                self.map.requests.insert(key, result.map_err(Some));
             }
             JobResult::Tree { commit, result } => {
                 if let Some(sc) = self.rs.as_mut().and_then(|rs| rs.commit.as_mut())
@@ -836,6 +840,7 @@ impl ReviewApp {
             Action::OpenFromMap(i) => self.open_from_map(i),
             Action::OverviewColour(c) => self.map.colour = c,
             Action::MapView(v) => self.map.view = v,
+            Action::MapRoute(i) => self.select_route(i),
             Action::OpenMapTarget { old, path, line } => self.open_map_target(old, &path, line),
             Action::ToggleAllFiles => {
                 self.show_all_files = !self.show_all_files;

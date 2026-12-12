@@ -846,4 +846,23 @@ fn map_overview_opens_a_file() {
     harness.state_mut().apply(Action::OpenMapTarget { old: false, path: path.clone(), line: discount.symbol.first_line });
     assert!(!harness.state().map.open);
     wait_until(&mut harness, "function from map", |app| file_ready(app, &path));
+
+    // Request: the send route leads to InvoiceController::send.
+    harness.state_mut().apply(Action::OpenCommit { id: id("laravel_change"), path: None });
+    harness.state_mut().apply(Action::MapView(crate::state::MapView::Request));
+    harness.key_press(Key::D);
+    let key = (Some(id("laravel_base")), id("laravel_change"));
+    wait_until(&mut harness, "routes", |app| matches!(app.map.requests.get(&key), Some(Ok(_))));
+    let send = {
+        let Some(Ok(data)) = harness.state().map.requests.get(&key) else { unreachable!() };
+        data.routes.iter().position(|r| r.uri.ends_with("/send")).expect("send route")
+    };
+    harness.state_mut().apply(Action::MapRoute(send));
+    assert_eq!(harness.state().map.route, Some((key, send)));
+    {
+        let Some(Ok(data)) = harness.state().map.requests.get(&key) else { unreachable!() };
+        assert_eq!(data.flows[send][0].symbol.fqn, "App\\Http\\Controllers\\InvoiceController::send");
+    }
+    harness.run_steps(3);
+    snapshot(&mut harness, "map_request");
 }

@@ -144,7 +144,21 @@ pub enum JobResult {
         key: AnalysisKey,
         result: Result<Arc<Vec<review_core::symbols::ChangedSymbol>>, String>,
     },
+    Requests {
+        key: AnalysisKey,
+        result: Result<Arc<RequestData>, String>,
+    },
 }
+
+/// What the Request diagram shows for one commit: its routes and the path each request takes
+/// (empty for routes without a controller method).
+pub struct RequestData {
+    pub routes: Vec<review_core::laravel::routes::RouteDef>,
+    pub flows: Vec<Vec<review_core::laravel::request_flow::FlowStep>>,
+}
+
+/// Which diagram the pan and zoom belong to: switching diagram, diff or route fits the new one.
+pub type SceneKey = (MapView, AnalysisKey, Option<usize>);
 
 /// Lines added and removed per changed path; `None` for files not shown as text.
 pub type LineCounts = std::collections::HashMap<String, Option<(usize, usize)>>;
@@ -164,6 +178,7 @@ pub enum MapView {
     #[default]
     Overview,
     Changes,
+    Request,
 }
 
 /// State of the Map mode, which replaces the diff in the main area.
@@ -174,9 +189,12 @@ pub struct MapPanel {
     pub colour: OverviewColour,
     pub counts: std::collections::HashMap<AnalysisKey, Pending<LineCounts>>,
     pub impact: std::collections::HashMap<AnalysisKey, Pending<Arc<Vec<review_core::symbols::ChangedSymbol>>>>,
-    /// The diff the Changes diagram shows, and the part of it in view (pan and zoom);
-    /// `Rect::ZERO` fits the whole diagram.
-    pub scene: Option<(AnalysisKey, egui::Rect)>,
+    pub requests: std::collections::HashMap<AnalysisKey, Pending<Arc<RequestData>>>,
+    /// The route picked in the Request diagram, and the diff it belongs to.
+    pub route: Option<(AnalysisKey, usize)>,
+    pub route_filter: String,
+    /// The diagram on screen and the part of it in view (pan and zoom); `Rect::ZERO` fits it all.
+    pub scene: Option<(SceneKey, egui::Rect)>,
 }
 
 /// Laravel views for one diff (old → new).

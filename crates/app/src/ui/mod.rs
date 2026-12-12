@@ -16,6 +16,7 @@ pub mod markdown;
 pub mod overview;
 pub mod peek;
 pub mod quality;
+pub mod request_flow;
 pub mod theme;
 pub mod treemap;
 
@@ -99,6 +100,8 @@ pub enum Action {
     OpenFromMap(usize),
     OverviewColour(crate::state::OverviewColour),
     MapView(crate::state::MapView),
+    /// Follow the request of route `n` in the Request diagram.
+    MapRoute(usize),
     /// Open a place shown in a Map diagram, in the parent's version (`old`) or the commit's.
     OpenMapTarget { old: bool, path: String, line: u32 },
     OpenTreeFile(String),
