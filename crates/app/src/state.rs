@@ -568,6 +568,7 @@ pub enum PeekTab {
     History,
     Laravel,
     Bookmarks,
+    Impact,
 }
 
 /// A version of the code: the commit whose tree a lookup runs against.

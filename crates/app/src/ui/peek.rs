@@ -28,6 +28,7 @@ pub fn show(
     history: Option<(&mut crate::state::HistoryPanel, bool)>,
     laravel: Option<(crate::state::LaravelTab, &mut String, super::laravel::LaravelView<'_>)>,
     bookmarks: Option<(&[review_core::review::bookmarks::Bookmark], &mut Vec<String>)>,
+    impact: Option<&crate::state::Pending<std::sync::Arc<Vec<review_core::symbols::ChangedSymbol>>>>,
     actions: &mut Vec<Action>,
 ) {
     ui.add_space(4.0);
@@ -41,6 +42,7 @@ pub fn show(
             (PeekTab::History, "History", "When did text appear? History of lines (h)"),
             (PeekTab::Laravel, "Laravel", "Schema, packages and routes for this commit (l)"),
             (PeekTab::Bookmarks, "Bookmarks", "Saved places (Cmd/Ctrl+D to add)"),
+            (PeekTab::Impact, "Impact", "Changed functions and their callers; calls not updated first (PHP)"),
         ];
         if let Some(tab) = super::theme::segmented(ui, peek.tab, &tabs, false) {
             actions.push(Action::PeekTab(tab));
@@ -80,6 +82,7 @@ pub fn show(
                 ui.weak("Select a commit.");
             }
         },
+        PeekTab::Impact => super::impact::show(ui, impact, actions),
         PeekTab::Comments => match comments {
             Some(view) => super::comments::show(ui, view, actions),
             None => {

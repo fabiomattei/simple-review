@@ -1366,7 +1366,8 @@ impl ReviewApp {
                     });
                     let laravel = laravel_view.map(|v| (self.laravel.tab, &mut self.laravel.route_filter, v));
                     let bookmarks = Some((rs.bookmarks.as_slice(), &mut self.bookmark_notes));
-                    ui::peek::show(ui, &self.peek, &info, comments.as_ref(), quality.as_ref(), Some((&mut self.history_panel, has_file)), laravel, bookmarks, actions)
+                    let impact = laravel_key.and_then(|k| self.map.impact.get(&k));
+                    ui::peek::show(ui, &self.peek, &info, comments.as_ref(), quality.as_ref(), Some((&mut self.history_panel, has_file)), laravel, bookmarks, impact, actions)
                 });
             // Remember the height the user drags the panel's top edge to (not heights egui
             // imposes to make it fit), and save it when the drag ends.

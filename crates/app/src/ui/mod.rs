@@ -12,6 +12,7 @@ pub mod graph_canvas;
 pub mod header;
 pub mod help;
 pub mod history;
+pub mod impact;
 pub mod laravel;
 pub mod map;
 pub mod markdown;
@@ -106,7 +107,7 @@ pub enum Action {
     MapRoute(usize),
     /// Show the class at the cursor in the Class diagram.
     ClassMapFromCursor,
-    /// Open a place shown in a Map diagram, in the parent's version (`old`) or the commit's.
+    /// Open a place from the Map or the Impact tab, in the parent's version (`old`) or the commit's.
     OpenMapTarget { old: bool, path: String, line: u32 },
     OpenTreeFile(String),
     PeekTab(PeekTab),

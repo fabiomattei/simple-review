@@ -878,4 +878,15 @@ fn map_overview_opens_a_file() {
         let Some(Ok(Some(n))) = harness.state().map.class.as_ref().map(|c| &c.result) else { panic!("no class found") };
         assert_eq!(n.class.symbol.fqn, "App\\Services\\InvoiceService");
     }
+
+    // Impact tab, with the Map closed: the analysis runs for the tab alone.
+    harness.key_press(Key::D);
+    assert!(!harness.state().map.open);
+    harness.state_mut().apply(Action::OpenCommit { id: id("laravel_change"), path: None });
+    wait_until(&mut harness, "laravel diff", view_ready);
+    harness.state_mut().apply(Action::PeekTab(PeekTab::Impact));
+    let key = (Some(id("laravel_base")), id("laravel_change"));
+    wait_until(&mut harness, "impact for the tab", |app| matches!(app.map.impact.get(&key), Some(Ok(_))));
+    harness.run_steps(2);
+    snapshot(&mut harness, "impact_tab");
 }

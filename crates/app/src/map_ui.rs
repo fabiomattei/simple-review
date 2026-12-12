@@ -44,11 +44,14 @@ impl ReviewApp {
         });
     }
 
-    /// Find changed functions and their callers, once per diff, while a function-level diagram is shown.
+    /// Find changed functions and their callers, once per diff, while a function-level diagram
+    /// or the Impact tab is shown.
     /// Symbol indexes already built are reused; missing ones are built in the job itself
     /// (sharing the parse cache), so it never waits on other jobs.
     pub(super) fn ensure_impact(&mut self) {
-        if !(self.map.open && matches!(self.map.view, MapView::Changes | MapView::Request)) {
+        let in_map = self.map.open && matches!(self.map.view, MapView::Changes | MapView::Request);
+        let in_peek = self.peek.open && self.peek.tab == crate::state::PeekTab::Impact;
+        if !(in_map || in_peek) {
             return;
         }
         let Some(rs) = self.rs.as_ref() else { return };
