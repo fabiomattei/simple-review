@@ -476,6 +476,7 @@ impl ReviewApp {
         self.ensure_secret_scan();
         self.ensure_laravel();
         self.ensure_line_counts();
+        self.ensure_impact();
         if self.toast.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(6)) {
             self.toast = None;
         }
@@ -570,6 +571,9 @@ impl ReviewApp {
             JobResult::LspReferences { request, result } => self.on_lsp_references(request, result),
             JobResult::LineCounts { key, result } => {
                 self.map.counts.insert(key, result.map_err(Some));
+            }
+            JobResult::Impact { key, result } => {
+                self.map.impact.insert(key, result.map_err(Some));
             }
             JobResult::Tree { commit, result } => {
                 if let Some(sc) = self.rs.as_mut().and_then(|rs| rs.commit.as_mut())
@@ -831,6 +835,8 @@ impl ReviewApp {
             Action::ToggleMap => self.map.open = !self.map.open,
             Action::OpenFromMap(i) => self.open_from_map(i),
             Action::OverviewColour(c) => self.map.colour = c,
+            Action::MapView(v) => self.map.view = v,
+            Action::OpenMapTarget { old, path, line } => self.open_map_target(old, &path, line),
             Action::ToggleAllFiles => {
                 self.show_all_files = !self.show_all_files;
                 if self.show_all_files {
@@ -1294,14 +1300,7 @@ impl ReviewApp {
         }
         ui.separator();
         if self.map.open {
-            let input = ui::overview::OverviewInput {
-                files: sc.files(),
-                counts: self.map.counts.get(&(sc.parent(), sc.info.id)),
-                reviewed: &sc.reviewed,
-                settings: &rs.settings,
-                colour: self.map.colour,
-            };
-            ui::overview::show(ui, &input, actions);
+            map_ui::map_area(ui, &mut self.map, sc, &rs.settings, actions);
             return;
         }
         let reviewed = sc.file.as_ref().is_some_and(|f| sc.reviewed.contains(f.change.path()));

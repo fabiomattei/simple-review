@@ -140,6 +140,10 @@ pub enum JobResult {
         key: AnalysisKey,
         result: Result<LineCounts, String>,
     },
+    Impact {
+        key: AnalysisKey,
+        result: Result<Arc<Vec<review_core::symbols::ChangedSymbol>>, String>,
+    },
 }
 
 /// Lines added and removed per changed path; `None` for files not shown as text.
@@ -154,12 +158,25 @@ pub enum OverviewColour {
     Reviewed,
 }
 
+/// The diagrams the Map can show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MapView {
+    #[default]
+    Overview,
+    Changes,
+}
+
 /// State of the Map mode, which replaces the diff in the main area.
 #[derive(Default)]
 pub struct MapPanel {
     pub open: bool,
+    pub view: MapView,
     pub colour: OverviewColour,
     pub counts: std::collections::HashMap<AnalysisKey, Pending<LineCounts>>,
+    pub impact: std::collections::HashMap<AnalysisKey, Pending<Arc<Vec<review_core::symbols::ChangedSymbol>>>>,
+    /// The diff the Changes diagram shows, and the part of it in view (pan and zoom);
+    /// `Rect::ZERO` fits the whole diagram.
+    pub scene: Option<(AnalysisKey, egui::Rect)>,
 }
 
 /// Laravel views for one diff (old → new).

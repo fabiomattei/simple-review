@@ -825,4 +825,25 @@ fn map_overview_opens_a_file() {
     let first = harness.state().rs.as_ref().unwrap().commit.as_ref().unwrap().files()[0].path().to_string();
     assert!(!harness.state().map.open);
     wait_until(&mut harness, "diff from map", |app| file_ready(app, &first));
+
+    // Changes: the AI commit adds discount() and changes total(), which calls it.
+    harness.state_mut().apply(Action::OpenCommit { id: id("ai"), path: None });
+    harness.state_mut().apply(Action::MapView(crate::state::MapView::Changes));
+    harness.key_press(Key::D);
+    let key = (Some(parse_id(fx.commit("rebased")).unwrap()), id("ai"));
+    wait_until(&mut harness, "impact", |app| matches!(app.map.impact.get(&key), Some(Ok(_))));
+    let discount = {
+        let Some(Ok(changes)) = harness.state().map.impact.get(&key) else { unreachable!() };
+        let fqns: Vec<&str> = changes.iter().map(|c| c.symbol.fqn.as_str()).collect();
+        assert!(fqns.contains(&"App\\Services\\InvoiceService::total"), "{fqns:?}");
+        changes.iter().find(|c| c.symbol.fqn.ends_with("::discount")).expect("discount() is reported").clone()
+    };
+    harness.run_steps(3);
+    snapshot(&mut harness, "map_changes");
+
+    // A box opens the function in the commit's version.
+    let path = discount.path.clone();
+    harness.state_mut().apply(Action::OpenMapTarget { old: false, path: path.clone(), line: discount.symbol.first_line });
+    assert!(!harness.state().map.open);
+    wait_until(&mut harness, "function from map", |app| file_ready(app, &path));
 }

@@ -2,10 +2,12 @@
 
 pub mod comments;
 pub mod bookmarks;
+pub mod change_map;
 pub mod commits;
 pub mod dialogs;
 pub mod diff;
 pub mod files;
+pub mod graph_canvas;
 pub mod header;
 pub mod help;
 pub mod history;
@@ -96,6 +98,9 @@ pub enum Action {
     /// Open changed file `n` from the Map.
     OpenFromMap(usize),
     OverviewColour(crate::state::OverviewColour),
+    MapView(crate::state::MapView),
+    /// Open a place shown in a Map diagram, in the parent's version (`old`) or the commit's.
+    OpenMapTarget { old: bool, path: String, line: u32 },
     OpenTreeFile(String),
     PeekTab(PeekTab),
     PeekSelect(usize),
