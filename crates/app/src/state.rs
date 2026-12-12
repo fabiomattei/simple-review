@@ -148,6 +148,19 @@ pub enum JobResult {
         key: AnalysisKey,
         result: Result<Arc<RequestData>, String>,
     },
+    ClassMap {
+        generation: usize,
+        result: Result<Option<Arc<review_core::symbols::hierarchy::ClassNeighbourhood>>, String>,
+    },
+}
+
+/// The class shown in the Class diagram: the version it was looked up in and what was found
+/// (`Ok(None)`: no class at the cursor).
+pub struct ClassMapState {
+    pub version: Version,
+    /// Bumped on every lookup, so late results and the old view's pan and zoom are dropped.
+    pub generation: usize,
+    pub result: Pending<Option<Arc<review_core::symbols::hierarchy::ClassNeighbourhood>>>,
 }
 
 /// What the Request diagram shows for one commit: its routes and the path each request takes
@@ -179,6 +192,7 @@ pub enum MapView {
     Overview,
     Changes,
     Request,
+    Class,
 }
 
 /// State of the Map mode, which replaces the diff in the main area.
@@ -192,6 +206,7 @@ pub struct MapPanel {
     pub requests: std::collections::HashMap<AnalysisKey, Pending<Arc<RequestData>>>,
     /// The route picked in the Request diagram, and the diff it belongs to.
     pub route: Option<(AnalysisKey, usize)>,
+    pub class: Option<ClassMapState>,
     pub route_filter: String,
     /// The diagram on screen and the part of it in view (pan and zoom); `Rect::ZERO` fits it all.
     pub scene: Option<(SceneKey, egui::Rect)>,

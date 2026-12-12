@@ -1,5 +1,6 @@
 //! PHP symbol index built with tree-sitter: go to definition and find references, per commit.
 
+pub mod hierarchy;
 pub mod impact;
 pub mod index;
 pub mod parse;

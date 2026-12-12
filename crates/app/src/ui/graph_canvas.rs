@@ -31,6 +31,8 @@ pub struct Graph {
     pub edges: Vec<GraphEdge>,
     /// Column headings: top-left position and text.
     pub headers: Vec<(Pos2, String)>,
+    /// The diagram reads top to bottom (rows of boxes) rather than left to right (columns).
+    pub vertical: bool,
 }
 
 /// Draw `graph` with pan (drag) and zoom (Cmd/Ctrl+scroll or pinch). `scene_rect` is the part in
@@ -50,7 +52,7 @@ pub fn show(ui: &mut Ui, scene_rect: &mut Rect, graph: &Graph) -> Option<usize> 
         }
         for edge in &graph.edges {
             if let (Some(from), Some(to)) = (graph.nodes.get(edge.from), graph.nodes.get(edge.to)) {
-                draw_edge(ui, from.rect, to.rect, edge);
+                draw_edge(ui, from.rect, to.rect, edge, graph.vertical);
             }
         }
         for (i, node) in graph.nodes.iter().enumerate() {
@@ -82,11 +84,17 @@ fn draw_node(ui: &mut Ui, i: usize, node: &GraphNode) -> bool {
     clicked
 }
 
-/// A curved arrow from `from` to `to`: side to side between columns, bulging out within one.
-fn draw_edge(ui: &Ui, from: Rect, to: Rect, edge: &GraphEdge) {
+/// A curved arrow from `from` to `to`: bulging out within one column, top to bottom between
+/// rows of a vertical diagram, side to side otherwise.
+fn draw_edge(ui: &Ui, from: Rect, to: Rect, edge: &GraphEdge, vertical: bool) {
     let same_column = (from.center().x - to.center().x).abs() < 1.0;
+    let gap_x = (to.left() - from.right()).max(from.left() - to.right()).max(0.0);
+    let gap_y = (to.top() - from.bottom()).max(from.top() - to.bottom()).max(0.0);
     let (start, end, bend) = if same_column {
         (from.right_center(), to.right_center(), vec2(60.0, 0.0))
+    } else if vertical && gap_y > gap_x {
+        let (start, end) = if to.center().y < from.center().y { (from.center_top(), to.center_bottom()) } else { (from.center_bottom(), to.center_top()) };
+        (start, end, vec2(0.0, (end.y - start.y) / 2.0))
     } else if to.center().x > from.center().x {
         (from.right_center(), to.left_center(), vec2((to.left() - from.right()) / 2.0, 0.0))
     } else {

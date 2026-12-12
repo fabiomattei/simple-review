@@ -3,6 +3,7 @@
 pub mod comments;
 pub mod bookmarks;
 pub mod change_map;
+pub mod class_map;
 pub mod commits;
 pub mod dialogs;
 pub mod diff;
@@ -12,6 +13,7 @@ pub mod header;
 pub mod help;
 pub mod history;
 pub mod laravel;
+pub mod map;
 pub mod markdown;
 pub mod overview;
 pub mod peek;
@@ -102,6 +104,8 @@ pub enum Action {
     MapView(crate::state::MapView),
     /// Follow the request of route `n` in the Request diagram.
     MapRoute(usize),
+    /// Show the class at the cursor in the Class diagram.
+    ClassMapFromCursor,
     /// Open a place shown in a Map diagram, in the parent's version (`old`) or the commit's.
     OpenMapTarget { old: bool, path: String, line: u32 },
     OpenTreeFile(String),

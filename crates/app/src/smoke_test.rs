@@ -865,4 +865,17 @@ fn map_overview_opens_a_file() {
     }
     harness.run_steps(3);
     snapshot(&mut harness, "map_request");
+
+    // Class: the cursor inside InvoiceService finds that class.
+    harness.state_mut().apply(Action::OpenCommit { id: id("ai"), path: Some("app/Services/InvoiceService.php".into()) });
+    wait_until(&mut harness, "service diff", |app| file_ready(app, "app/Services/InvoiceService.php"));
+    let (line, col) = line_of(harness.state(), Side::New, "return $sum > 100");
+    harness.state_mut().apply(Action::SetCursor(Cursor { side: Side::New, line, col }));
+    harness.key_press(Key::D);
+    harness.state_mut().apply(Action::MapView(crate::state::MapView::Class));
+    wait_until(&mut harness, "class map", |app| app.map.class.as_ref().is_some_and(|c| c.result.is_ok()));
+    {
+        let Some(Ok(Some(n))) = harness.state().map.class.as_ref().map(|c| &c.result) else { panic!("no class found") };
+        assert_eq!(n.class.symbol.fqn, "App\\Services\\InvoiceService");
+    }
 }

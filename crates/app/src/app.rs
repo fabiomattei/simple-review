@@ -579,6 +579,7 @@ impl ReviewApp {
             JobResult::Requests { key, result } => {
                 self.map.requests.insert(key, result.map_err(Some));
             }
+            JobResult::ClassMap { generation, result } => self.on_class_map(generation, result),
             JobResult::Tree { commit, result } => {
                 if let Some(sc) = self.rs.as_mut().and_then(|rs| rs.commit.as_mut())
                     && sc.info.id == commit
@@ -839,7 +840,13 @@ impl ReviewApp {
             Action::ToggleMap => self.map.open = !self.map.open,
             Action::OpenFromMap(i) => self.open_from_map(i),
             Action::OverviewColour(c) => self.map.colour = c,
-            Action::MapView(v) => self.map.view = v,
+            Action::MapView(v) => {
+                self.map.view = v;
+                if v == crate::state::MapView::Class {
+                    self.class_map_from_cursor();
+                }
+            }
+            Action::ClassMapFromCursor => self.class_map_from_cursor(),
             Action::MapRoute(i) => self.select_route(i),
             Action::OpenMapTarget { old, path, line } => self.open_map_target(old, &path, line),
             Action::ToggleAllFiles => {
@@ -1305,7 +1312,7 @@ impl ReviewApp {
         }
         ui.separator();
         if self.map.open {
-            map_ui::map_area(ui, &mut self.map, sc, &rs.settings, actions);
+            ui::map::show(ui, &mut self.map, sc, &rs.settings, actions);
             return;
         }
         let reviewed = sc.file.as_ref().is_some_and(|f| sc.reviewed.contains(f.change.path()));
@@ -1648,6 +1655,9 @@ mod prefs_ui;
 
 #[path = "map_ui.rs"]
 mod map_ui;
+
+#[path = "class_map_ui.rs"]
+mod class_map_ui;
 
 #[cfg(test)]
 #[path = "smoke_test.rs"]

@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use egui::Ui;
 use review_core::file_view;
 use review_core::laravel::request_flow;
 use review_core::laravel::routes::{self, RouteAction};
 use review_core::settings::RepoSettings;
-use review_core::symbols::{SymbolIndex, impact};
+use review_core::ObjectId;
+use review_core::git::Repo;
+use review_core::symbols::{ParseCache, SymbolIndex, impact};
 
 use super::ReviewApp;
-use crate::state::{FilesState, HunkTarget, JobResult, LineCounts, MapPanel, MapView, RequestData, SelectedCommit};
-use crate::ui::{self, Action};
+use crate::state::{FilesState, HunkTarget, JobResult, LineCounts, MapView, RequestData};
 
 impl ReviewApp {
     /// Count added and removed lines per changed file, once per diff, while the Overview is shown.
@@ -64,17 +64,10 @@ impl ReviewApp {
         let cached_new = self.indexes.get(&new_id);
         let (repo, settings, cache, files) = (rs.repo.clone(), rs.settings.clone(), self.parse_cache.clone(), files.clone());
         self.pool.spawn(format!("Finding changed functions at {}", sc.info.short_id()), move |ctx, send| {
-            let index = |id, cached: Option<Arc<SymbolIndex>>| -> anyhow::Result<Arc<SymbolIndex>> {
-                if let Some(index) = cached {
-                    return Ok(index);
-                }
-                let include = |path: &str| !settings.is_ignored(path);
-                let built = SymbolIndex::build(&repo, id, &include, &cache, &|_| {}, &|| ctx.is_cancelled())?;
-                built.map(Arc::new).ok_or_else(|| anyhow::anyhow!("cancelled"))
-            };
+            let cancelled = || ctx.is_cancelled();
             let result = (|| {
-                let old = old_id.map(|id| index(id, cached_old)).transpose()?;
-                let new = index(new_id, cached_new)?;
+                let old = old_id.map(|id| index_or_build(&repo, id, &settings, &cache, cached_old, &cancelled)).transpose()?;
+                let new = index_or_build(&repo, new_id, &settings, &cache, cached_new, &cancelled)?;
                 impact::analyse_commit(&repo, &files, old.as_deref(), &new).map(Arc::new)
             })()
             .map_err(|e| format!("{e:#}"));
@@ -101,14 +94,7 @@ impl ReviewApp {
         self.pool.spawn(format!("Reading routes at {}", sc.info.short_id()), move |ctx, send| {
             let result = (|| -> anyhow::Result<Arc<RequestData>> {
                 let routes = routes::routes_at(&repo, key.1)?;
-                let index = match cached {
-                    Some(index) => index,
-                    None => {
-                        let include = |path: &str| !settings.is_ignored(path);
-                        let built = SymbolIndex::build(&repo, key.1, &include, &cache, &|_| {}, &|| ctx.is_cancelled())?;
-                        Arc::new(built.ok_or_else(|| anyhow::anyhow!("cancelled"))?)
-                    }
-                };
+                let index = index_or_build(&repo, key.1, &settings, &cache, cached, &|| ctx.is_cancelled())?;
                 let flows = routes
                     .iter()
                     .map(|r| match &r.action {
@@ -145,43 +131,20 @@ impl ReviewApp {
     }
 }
 
-/// The Map in the main area: the view switch and the selected diagram.
-pub(super) fn map_area(ui: &mut Ui, map: &mut MapPanel, sc: &SelectedCommit, settings: &RepoSettings, actions: &mut Vec<Action>) {
-    let views = [
-        (MapView::Overview, "Overview", "Changed files sized by lines changed"),
-        (MapView::Changes, "Changes", "Changed functions and who calls them (PHP)"),
-        (MapView::Request, "Request", "The path a request takes from a route (Laravel)"),
-    ];
-    if let Some(v) = ui::theme::segmented(ui, map.view, &views, false) {
-        actions.push(Action::MapView(v));
+/// The symbol index of `commit`: `cached` when given, else built here (sharing the parse cache).
+/// For Map jobs, so they never wait on other jobs. Shared because three jobs need exactly this.
+pub(super) fn index_or_build(
+    repo: &Repo,
+    commit: ObjectId,
+    settings: &RepoSettings,
+    cache: &ParseCache,
+    cached: Option<Arc<SymbolIndex>>,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> anyhow::Result<Arc<SymbolIndex>> {
+    if let Some(index) = cached {
+        return Ok(index);
     }
-    ui.add_space(4.0);
-    let key = (sc.parent(), sc.info.id);
-    let route = map.route.filter(|(shown, _)| *shown == key).map(|(_, i)| i);
-    let scene_key = (map.view, key, route.filter(|_| map.view == MapView::Request));
-    if map.scene.is_none_or(|(shown, _)| shown != scene_key) {
-        map.scene = Some((scene_key, egui::Rect::ZERO));
-    }
-    let (_, scene) = map.scene.get_or_insert((scene_key, egui::Rect::ZERO));
-    match map.view {
-        MapView::Overview => {
-            let input = ui::overview::OverviewInput {
-                files: sc.files(),
-                counts: map.counts.get(&key),
-                reviewed: &sc.reviewed,
-                settings,
-                colour: map.colour,
-            };
-            ui::overview::show(ui, &input, actions);
-        }
-        MapView::Changes => ui::change_map::show(ui, map.impact.get(&key), scene, actions),
-        MapView::Request => {
-            let changes = match map.impact.get(&key) {
-                Some(Ok(changes)) => Some(changes.as_slice()),
-                _ => None,
-            };
-            let input = ui::request_flow::RequestInput { data: map.requests.get(&key), changes, route };
-            ui::request_flow::show(ui, &input, &mut map.route_filter, scene, actions);
-        }
-    }
+    let include = |path: &str| !settings.is_ignored(path);
+    let built = SymbolIndex::build(repo, commit, &include, cache, &|_| {}, cancelled)?;
+    built.map(Arc::new).ok_or_else(|| anyhow::anyhow!("cancelled"))
 }
