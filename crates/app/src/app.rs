@@ -78,6 +78,7 @@ pub struct ReviewApp {
     bisect: review_core::bisect::Bisect,
     bisect_verdict: Option<Result<review_core::bisect::Verdict, String>>,
     laravel: crate::state::LaravelPanel,
+    map: crate::state::MapPanel,
     /// All tabs; the active one's slot is a placeholder, its state lives in the fields above.
     tabs: Vec<tabs::TabState>,
     tab_id: u64,
@@ -172,6 +173,7 @@ impl ReviewApp {
             bisect: Default::default(),
             bisect_verdict: None,
             laravel: Default::default(),
+            map: Default::default(),
             tabs: vec![tabs::TabState::new(0)],
             tab_id: 0,
             next_tab_id: 1,
@@ -473,6 +475,7 @@ impl ReviewApp {
         self.ensure_file_quality();
         self.ensure_secret_scan();
         self.ensure_laravel();
+        self.ensure_line_counts();
         if self.toast.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(6)) {
             self.toast = None;
         }
@@ -565,6 +568,9 @@ impl ReviewApp {
                 self.laravel.artisan.insert(key, result.map_err(Some));
             }
             JobResult::LspReferences { request, result } => self.on_lsp_references(request, result),
+            JobResult::LineCounts { key, result } => {
+                self.map.counts.insert(key, result.map_err(Some));
+            }
             JobResult::Tree { commit, result } => {
                 if let Some(sc) = self.rs.as_mut().and_then(|rs| rs.commit.as_mut())
                     && sc.info.id == commit
@@ -822,6 +828,9 @@ impl ReviewApp {
                 self.save_pref("reading_order", self.reading_order);
                 self.reorder_files();
             }
+            Action::ToggleMap => self.map.open = !self.map.open,
+            Action::OpenFromMap(i) => self.open_from_map(i),
+            Action::OverviewColour(c) => self.map.colour = c,
             Action::ToggleAllFiles => {
                 self.show_all_files = !self.show_all_files;
                 if self.show_all_files {
@@ -1091,6 +1100,7 @@ impl ReviewApp {
                 (Key::B, Action::ToggleBlame),
                 (Key::T, Action::ToggleAllFiles),
                 (Key::G, Action::ToggleReadingOrder),
+                (Key::D, Action::ToggleMap),
                 (Key::O, Action::OpenDefinition),
                 (Key::C, Action::StartComment),
                 (Key::V, Action::ToggleCoverage),
@@ -1278,7 +1288,22 @@ impl ReviewApp {
         {
             actions.push(Action::ShowQuality);
         }
+        let views = [(false, "Diff", "The selected file's changes (d)"), (true, "Map", "The commit as a diagram (d)")];
+        if ui::theme::segmented(ui, self.map.open, &views, false).is_some_and(|v| v != self.map.open) {
+            actions.push(Action::ToggleMap);
+        }
         ui.separator();
+        if self.map.open {
+            let input = ui::overview::OverviewInput {
+                files: sc.files(),
+                counts: self.map.counts.get(&(sc.parent(), sc.info.id)),
+                reviewed: &sc.reviewed,
+                settings: &rs.settings,
+                colour: self.map.colour,
+            };
+            ui::overview::show(ui, &input, actions);
+            return;
+        }
         let reviewed = sc.file.as_ref().is_some_and(|f| sc.reviewed.contains(f.change.path()));
         let Some(sf) = sc.file.as_mut() else {
             ui.centered_and_justified(|ui| match &sc.files {
@@ -1616,6 +1641,9 @@ pub(crate) mod tabs;
 
 #[path = "prefs_ui.rs"]
 mod prefs_ui;
+
+#[path = "map_ui.rs"]
+mod map_ui;
 
 #[cfg(test)]
 #[path = "smoke_test.rs"]

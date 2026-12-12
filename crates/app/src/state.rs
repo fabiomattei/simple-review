@@ -136,6 +136,30 @@ pub enum JobResult {
         key: AnalysisKey,
         result: Result<Vec<review_core::laravel::routes::RouteChange>, String>,
     },
+    LineCounts {
+        key: AnalysisKey,
+        result: Result<LineCounts, String>,
+    },
+}
+
+/// Lines added and removed per changed path; `None` for files not shown as text.
+pub type LineCounts = std::collections::HashMap<String, Option<(usize, usize)>>;
+
+/// What the Overview colours files by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OverviewColour {
+    #[default]
+    Group,
+    Risk,
+    Reviewed,
+}
+
+/// State of the Map mode, which replaces the diff in the main area.
+#[derive(Default)]
+pub struct MapPanel {
+    pub open: bool,
+    pub colour: OverviewColour,
+    pub counts: std::collections::HashMap<AnalysisKey, Pending<LineCounts>>,
 }
 
 /// Laravel views for one diff (old → new).

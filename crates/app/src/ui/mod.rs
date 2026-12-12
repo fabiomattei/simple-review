@@ -11,9 +11,11 @@ pub mod help;
 pub mod history;
 pub mod laravel;
 pub mod markdown;
+pub mod overview;
 pub mod peek;
 pub mod quality;
 pub mod theme;
+pub mod treemap;
 
 use std::path::PathBuf;
 
@@ -89,6 +91,11 @@ pub enum Action {
     ToggleBlameMode,
     ToggleAllFiles,
     ToggleReadingOrder,
+    /// Switch the main area between the diff and the Map.
+    ToggleMap,
+    /// Open changed file `n` from the Map.
+    OpenFromMap(usize),
+    OverviewColour(crate::state::OverviewColour),
     OpenTreeFile(String),
     PeekTab(PeekTab),
     PeekSelect(usize),

@@ -118,6 +118,16 @@ fn binary_and_image_placeholders() {
 }
 
 #[test]
+fn counts_lines_for_text_files_only() {
+    let (_dir, fx, repo) = setup();
+    let change = &changes(&repo, &fx, "rename")[0];
+    assert_eq!(file_view::line_counts(&repo, change).unwrap(), Some((1, 1)));
+    let files = changes(&repo, &fx, "invoice");
+    let logo = files.iter().find(|c| c.path() == "public/logo.png").unwrap();
+    assert_eq!(file_view::line_counts(&repo, logo).unwrap(), None);
+}
+
+#[test]
 fn moved_block_and_whitespace_only_commit() {
     let (_dir, fx, repo) = setup();
     let change = &changes(&repo, &fx, "move")[0];

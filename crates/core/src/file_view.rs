@@ -70,3 +70,13 @@ pub fn load(repo: &Repo, change: &FileChange, opts: DiffOptions, force: bool) ->
     let (new_text, new_lossy) = text(&new);
     Ok(FileView::Text { diff: diff_texts(&old_text, &new_text, opts), non_utf8: old_lossy || new_lossy })
 }
+
+/// Lines added and removed by `change`, or `None` when it is not shown as text
+/// (binary, image, LFS pointer, too large, submodule).
+pub fn line_counts(repo: &Repo, change: &FileChange) -> Result<Option<(usize, usize)>> {
+    let opts = DiffOptions { ignore_whitespace: false, intra_line: false };
+    Ok(match load(repo, change, opts, false)? {
+        FileView::Text { diff, .. } => Some((diff.additions, diff.deletions)),
+        FileView::Placeholder(_) => None,
+    })
+}

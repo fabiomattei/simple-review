@@ -90,6 +90,7 @@ tab_fields! {
     bisect: review_core::bisect::Bisect = Default::default(),
     bisect_verdict: Option<Result<review_core::bisect::Verdict, String>> = None,
     laravel: crate::state::LaravelPanel = Default::default(),
+    map: crate::state::MapPanel = Default::default(),
 }
 
 impl ReviewApp {

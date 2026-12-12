@@ -17,6 +17,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Shift+B", "Blame by author / by committer"),
     ("t", "Changed files / all files at the commit"),
     ("g", "Changed files in reading order (entry points first) / by path"),
+    ("d", "Map: the commit as a diagram (click a file to open it)"),
     ("drag  /  Shift+click", "Select lines (drag across text or line numbers)"),
     ("c", "Comment on the selected lines (or the cursor line)"),
     (".  /  ,", "Next / previous comment thread in this file"),

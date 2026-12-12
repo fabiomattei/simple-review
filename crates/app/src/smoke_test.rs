@@ -789,3 +789,40 @@ fn tab_close_button_and_switch_by_click() {
     harness.run_steps(2);
     assert_eq!(harness.state().tab_labels(), (vec!["shop".to_string()], 0));
 }
+
+#[test]
+fn map_overview_opens_a_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let fx = fixture::build(&tmp.path().join("repo")).unwrap();
+    let id = |n: &str| parse_id(fx.commit(n)).unwrap();
+    let path = fx.path.clone();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 860.0))
+        .wgpu()
+        .build_eframe(move |cc| {
+            cc.egui_ctx.set_visuals(egui::Visuals::dark());
+            ReviewApp::with_store(cc, Store::in_memory(), Some(path))
+        });
+    wait_until(&mut harness, "first diff", view_ready);
+
+    harness.state_mut().apply(Action::OpenCommit { id: id("invoice"), path: None });
+    wait_until(&mut harness, "files", |app| app.rs.as_ref().and_then(|rs| rs.commit.as_ref()).is_some_and(|c| !c.files().is_empty()));
+    harness.key_press(Key::D);
+    let key = {
+        let sc = harness.state().rs.as_ref().unwrap().commit.as_ref().unwrap();
+        (sc.parent(), sc.info.id)
+    };
+    wait_until(&mut harness, "line counts", |app| matches!(app.map.counts.get(&key), Some(Ok(_))));
+    {
+        let Some(Ok(counts)) = harness.state().map.counts.get(&key) else { unreachable!() };
+        assert_eq!(counts.get("public/logo.png"), Some(&None));
+        assert!(counts.values().any(|c| c.is_some_and(|(added, _)| added > 0)));
+    }
+    snapshot(&mut harness, "map_overview");
+
+    // Clicking a tile leaves the Map and opens that file's diff.
+    harness.state_mut().apply(Action::OpenFromMap(0));
+    let first = harness.state().rs.as_ref().unwrap().commit.as_ref().unwrap().files()[0].path().to_string();
+    assert!(!harness.state().map.open);
+    wait_until(&mut harness, "diff from map", |app| file_ready(app, &first));
+}
