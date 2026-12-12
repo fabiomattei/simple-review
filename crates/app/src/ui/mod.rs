@@ -88,6 +88,7 @@ pub enum Action {
     ToggleBlame,
     ToggleBlameMode,
     ToggleAllFiles,
+    ToggleReadingOrder,
     OpenTreeFile(String),
     PeekTab(PeekTab),
     PeekSelect(usize),

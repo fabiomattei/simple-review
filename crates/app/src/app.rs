@@ -55,6 +55,8 @@ pub struct ReviewApp {
     blame_on: bool,
     blame_by_committer: bool,
     show_all_files: bool,
+    /// Changed files grouped in reading order (entry points first) instead of by path.
+    reading_order: bool,
     file_filter: String,
     peek: Peek,
     comment_editor: Option<CommentEditor>,
@@ -115,6 +117,7 @@ impl ReviewApp {
         let blame_on = pref("blame", false);
         let blame_by_committer = pref("blame_by_committer", false);
         let coverage_on = pref("coverage", true);
+        let reading_order = pref("reading_order", true);
         let check_updates = pref("check_updates", false);
         let recent = store.as_ref().and_then(|s| s.recent_repos(12).ok()).unwrap_or_default();
         let prefs = crate::state::Prefs::load(store.as_ref());
@@ -148,6 +151,7 @@ impl ReviewApp {
             blame_on,
             blame_by_committer,
             show_all_files: false,
+            reading_order,
             file_filter: String::new(),
             peek: Peek::default(),
             comment_editor: None,
@@ -572,12 +576,14 @@ impl ReviewApp {
     }
 
     fn on_files(&mut self, commit: ObjectId, parent: Option<ObjectId>, result: Result<Vec<review_core::git::FileChange>, String>) {
-        let Some(sc) = self.rs.as_mut().and_then(|rs| rs.commit.as_mut()) else { return };
+        let Some(rs) = self.rs.as_mut() else { return };
+        let Some(sc) = rs.commit.as_mut() else { return };
         if sc.info.id != commit || sc.parent() != parent {
             return;
         }
         match result {
-            Ok(files) => {
+            Ok(mut files) => {
+                order_files(&mut files, self.reading_order, &rs.settings);
                 let pending = sc.pending_path.take();
                 let browse = sc.pending_browse.take();
                 let target = sc.pending_target;
@@ -811,6 +817,11 @@ impl ReviewApp {
                     self.save_pref("blame", true);
                 }
             }
+            Action::ToggleReadingOrder => {
+                self.reading_order = !self.reading_order;
+                self.save_pref("reading_order", self.reading_order);
+                self.reorder_files();
+            }
             Action::ToggleAllFiles => {
                 self.show_all_files = !self.show_all_files;
                 if self.show_all_files {
@@ -913,6 +924,20 @@ impl ReviewApp {
 
     fn current_file_mut(&mut self) -> Option<&mut SelectedFile> {
         self.rs.as_mut()?.commit.as_mut()?.file.as_mut()
+    }
+
+    /// Re-sort the changed files in the current order, keeping the open file selected.
+    fn reorder_files(&mut self) {
+        let Some(rs) = self.rs.as_mut() else { return };
+        let Some(sc) = rs.commit.as_mut() else { return };
+        let FilesState::Ready(files) = &mut sc.files else { return };
+        order_files(files, self.reading_order, &rs.settings);
+        if let Some(sf) = sc.file.as_mut()
+            && sf.index.is_some()
+        {
+            sf.index = files.iter().position(|f| f.path() == sf.change.path());
+        }
+        sc.reveal_file = true;
     }
 
     fn step_file(&mut self, forward: bool, target: HunkTarget) -> bool {
@@ -1065,6 +1090,7 @@ impl ReviewApp {
                 (Key::Enter, Action::ExpandFile),
                 (Key::B, Action::ToggleBlame),
                 (Key::T, Action::ToggleAllFiles),
+                (Key::G, Action::ToggleReadingOrder),
                 (Key::O, Action::OpenDefinition),
                 (Key::C, Action::StartComment),
                 (Key::V, Action::ToggleCoverage),
@@ -1432,6 +1458,15 @@ fn placeholder_text(p: &Placeholder) -> (String, Option<&'static str>) {
     }
 }
 
+/// Sort changed files in reading order (see `reading_order`) or by path.
+fn order_files(files: &mut [review_core::git::FileChange], reading_order: bool, settings: &review_core::settings::RepoSettings) {
+    if reading_order {
+        review_core::laravel::reading_order::sort_for_reading(files, |p| settings.is_ignored(p) || is_generated(p));
+    } else {
+        files.sort_by(|a, b| a.path().cmp(b.path()));
+    }
+}
+
 fn request_more(rs: &mut RepoState) {
     if rs.pager_done || rs.pager_waiting {
         return;
@@ -1512,6 +1547,7 @@ impl eframe::App for ReviewApp {
             .show(ui, |ui| self.status_bar(ui));
 
         let show_all = self.show_all_files;
+        let reading_order = self.reading_order;
         let bisect = self.bisect_marks();
         if let Some(rs) = self.rs.as_mut() {
             egui::Panel::left("sidebar")
@@ -1530,7 +1566,7 @@ impl eframe::App for ReviewApp {
                             // Fill the panel: egui keeps the laid-out size, so a short list (or the
                             // loading spinner) would otherwise shrink it for good.
                             ui.set_min_height(ui.available_height());
-                            ui::files::show(ui, sc, settings, show_all, &mut self.file_filter, &mut actions)
+                            ui::files::show(ui, sc, settings, show_all, reading_order, &mut self.file_filter, &mut actions)
                         });
                     self.files_panel_rect = files.response.rect;
                 }

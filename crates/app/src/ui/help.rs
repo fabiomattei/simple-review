@@ -16,6 +16,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("b", "Toggle the blame gutter (* committer ≠ author, ^ AI-assisted)"),
     ("Shift+B", "Blame by author / by committer"),
     ("t", "Changed files / all files at the commit"),
+    ("g", "Changed files in reading order (entry points first) / by path"),
     ("drag  /  Shift+click", "Select lines (drag across text or line numbers)"),
     ("c", "Comment on the selected lines (or the cursor line)"),
     (".  /  ,", "Next / previous comment thread in this file"),
