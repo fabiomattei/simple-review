@@ -289,6 +289,22 @@ mod phase2 {
         let c = b.commits.iter().find(|c| c.id == parse_id(fx.commit("old_laptop")).unwrap()).unwrap();
         assert_eq!((c.author.name.as_str(), c.author.email.as_str()), ("Bob Backend", "bob@example.com"));
     }
+    #[test]
+    fn impact_of_the_ai_commit() {
+        use review_core::symbols::{SymbolChange, impact};
+        let (_dir, fx, repo) = setup();
+        let c = repo.commit(parse_id(fx.commit("ai")).unwrap()).unwrap();
+        let parent = c.parents[0];
+        let changes = repo.changed_files(Some(parent), c.id).unwrap();
+        let all = impact::analyse_commit(&repo, &changes, Some(&index(&repo, parent)), &index(&repo, c.id)).unwrap();
+        let change_of = |fqn: &str| all.iter().find(|s| s.symbol.fqn == fqn).map(|s| s.change);
+        assert_eq!(change_of("App\\Services\\InvoiceService::discount"), Some(SymbolChange::Added));
+        assert_eq!(change_of("App\\Services\\InvoiceService::total"), Some(SymbolChange::BodyChanged));
+        assert_eq!(change_of("App\\Services\\InvoiceService::forUser"), None);
+        let discount = all.iter().find(|s| s.change == SymbolChange::Added).unwrap();
+        let caller = &discount.callers[0];
+        assert_eq!((caller.within.as_deref(), caller.touched), (Some("App\\Services\\InvoiceService::total"), true));
+    }
 }
 
 mod phase3 {
